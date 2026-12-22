@@ -3,7 +3,7 @@ Under the cut the class and review functions.
 The database connection is done the following way:
 
 ```php
-$mydb = new SQLite($file_path [, $auto=true]);
+$mydb = new SQLite($file_path [, $mode=0666 [, $auto=true]]);
 ```
 ```$file_path``` — the path to the DB
 Returns false if:
@@ -77,25 +77,7 @@ SQLite::getTables();
 
 Returns all tables in a given database as an array.
 
-```php
-escape_string()
-```
-
-a Function to escape characters that can be used as:
-
-
-```php
-SQLite::escape_string($query);
-```
-
-and in the query:
-
-```php
-$query = "SELECT * FROM table WHERE text='escape_string($text)'";
-SQLite::prepare($query);
-```
-
-the Binding of the parameter with the specified variable. Works in conjunction with the function:
+Use prepared statements to safely bind values. `bindParam()` works with `prepare()`:
 ```php
 SQLite::bindParam($bind, $string[, $type]);
 ```
@@ -121,7 +103,7 @@ Connect to database, create tables, add records, most recent ID, delete the last
 
 ```php
 $mydb = new SQLite(ENGINE.'/files/history.db');
-$mydb->query("CREATE TABLE history(id INTEGER AUTOINCREMENT, name VARCHAR(128) NOT NULL, PRIMARY KEY(id))");
+$mydb->query("CREATE TABLE history(id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(128) NOT NULL)");
 //
 $mydb->query("INSERT INTO history VALUES(NULL,'name')");
 //
@@ -137,14 +119,14 @@ the database Connection, create table, add an entry with the parameter, the outp
 
 ```php
 $mydb = new SQLite(ENGINE.'/files/history.db');
-$mydb->query("CREATE TABLE history(id INTEGER AUTOINCREMENT, name VARCHAR(128) NOT NULL, PRIMARY KEY(id))");
+$mydb->query("CREATE TABLE history(id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(128) NOT NULL)");
 //
 $query = $mydb->prepare("INSERT INTO history VALUES(NULL, :name)");
 $query->bindParam(':name', 'John', SQLite::IS_STR);
 $query->execute();
- 
+
 $result = $mydb->query("SELECT * FROM history")->fetchAll(SQLite::ASSOC);
- 
+
 var_dump($result);
 //
 $mydb->close();
@@ -155,31 +137,34 @@ the database Connection, create table, retrieving all the tables, retrieving all
 ```php
 $mydb = new SQLite(ENGINE.'/files/history.db');
 $mydb->query("DROP TABLE history");
-$mydb->query("CREATE TABLE history(id INTEGER AUTOINCREMENT, name VARCHAR(128) NOT NULL, PRIMARY KEY(id))");
+$mydb->query("CREATE TABLE history(id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(128) NOT NULL)");
 //
- 
+
 $tables = $mydb->getTables();
 $columns = $mydb->getColumns('history');
- 
+
 var_dump($tables);
 var_dump($columns);
 //
 $mydb->close();
 ```
 
-the database Connection, create table, add an entry + escaping quotes special function escape_string(), closing the connection
+the database connection, create table, and add entries using parameter binding so quotes are handled safely, then close the connection
 
 ```php
 $mydb = new SQLite(ENGINE.'/files/history.db');
 $mydb->query("DROP TABLE history");
-$mydb->query("CREATE TABLE history(id INTEGER AUTOINCREMENT, name VARCHAR(128) NOT NULL, adress VARCHAR(128) NOT NULL, PRIMARY KEY(id))");
+$mydb->query("CREATE TABLE history(id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(128) NOT NULL, adress VARCHAR(128) NOT NULL)");
 //
 $name = 'Jogn1"';
 $adress = "Street 10'1";
 //
-$mydb->query("INSERT INTO history VALUES(NULL, 'escape_string($name)', '".SQLite::escape_string($adress)."')");
- 
-var_dump($mydb->query("SELECT * FROM history")->fetchAll(ASSOC));
+$insert = $mydb->prepare("INSERT INTO history VALUES(NULL, :name, :adress)");
+$insert->bindParam(':name', $name, SQLite::IS_STR);
+$insert->bindParam(':adress', $adress, SQLite::IS_STR);
+$insert->execute();
+
+var_dump($mydb->query("SELECT * FROM history")->fetchAll(SQLite::ASSOC));
 //
 $mydb->close();
 ```
